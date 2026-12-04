@@ -19,8 +19,10 @@ public interface ReservaRepository extends JpaRepository<Reserva, Long> {
            "COALESCE(r.paqueteSeleccionado, 'Sin Paquete'), " +
            "r.fechaViaje, " +
            "r.cantidadPersonas, " +
-           "CAST(COALESCE(r.cantidadPersonas, 1) * 450.0 AS double), " +
+           "CAST(COALESCE(r.total, 0.0) AS double), " +
            "COALESCE(r.estado, 'PENDIENTE')) " +
            "FROM Reserva r")
     List<ReservaDTO> obtenerReservasDetalladas();
+
+    List<Reserva> findByUsuarioOrderByFechaViajeDesc(String usuario);
 }

@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Destinos - Admin</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+</head>
+<body class="bg-light">
+
+  <div th:replace="~{layout/admin :: nav('destinos')}"></div>
+
+  <div class="container my-3 my-md-5">
+    <h2 class="mb-4"><i class="bi bi-geo-alt me-2"></i>Destinos</h2>
+
+    <div th:if="${ok}" class="alert alert-success alert-dismissible fade show">
+      <i class="bi bi-check-circle-fill me-2"></i><span th:text="${ok}"></span>
+      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
+      <i class="bi bi-exclamation-triangle-fill me-2"></i><span th:text="${error}"></span>
+      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+
+    <div class="card shadow-sm border-0 mb-4">
+      <div class="card-header bg-white py-3">
+        <h5 class="mb-0 fw-bold" th:text="${item.id != null} ? 'Editar registro #' + ${item.id} : 'Nuevo registro'">Nuevo registro</h5>
+      </div>
+      <div class="card-body">
+        <form th:action="@{/admin/destinos/guardar}" method="post" class="row g-3">
+          <input type="hidden" name="id" th:value="${item.id}">
+          <div class="col-md-6">
+            <label class="form-label">Ciudad *</label>
+            <input type="text" name="ciudad" th:value="${item.ciudad}" class="form-control"  required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Departamento</label>
+            <input type="text" name="departamento" th:value="${item.departamento}" class="form-control" >
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Clima recomendado</label>
+            <input type="text" name="climaRecomendado" th:value="${item.climaRecomendado}" class="form-control" >
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Región</label>
+            <select name="region.id" class="form-select">
+              <option value="">-- Sin región --</option>
+              <option th:each="r : ${regiones}" th:value="${r.id}" th:text="${r.nombre}"
+                      th:selected="${item.region != null and item.region.id == r.id}"></option>
+            </select>
+          </div>
+          <div class="col-12">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" name="requiereTrekking" value="true" id="trek" th:checked="${item.requiereTrekking}">
+              <label class="form-check-label" for="trek">Requiere trekking</label>
+            </div>
+          </div>
+          <div class="col-12 d-flex gap-2">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-save me-1"></i> Guardar</button>
+            <a th:href="@{/admin/destinos}" class="btn btn-outline-secondary" th:if="${item.id != null}">Cancelar edición</a>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="card shadow-sm border-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr><th>ID</th><th>Ciudad</th><th>Departamento</th><th>Clima</th><th>Región</th><th>Trekking</th><th class="text-end">Acciones</th></tr>
+          </thead>
+          <tbody>
+            <tr th:each="x : ${lista}">
+              <td th:text="${x.id}">1</td>
+              <td th:text="${x.ciudad}">-</td>
+              <td th:text="${x.departamento}">-</td>
+              <td th:text="${x.climaRecomendado}">-</td>
+              <td th:text="${x.region != null} ? ${x.region.nombre} : '-'">-</td>
+              <td th:text="${x.requiereTrekking} ? 'Sí' : 'No'">No</td>
+              <td class="text-end text-nowrap">
+                <a th:href="@{/admin/destinos(editar=${x.id})}" class="btn btn-warning btn-sm me-1" title="Editar"><i class="bi bi-pencil"></i></a>
+                <form th:action="@{/admin/destinos/eliminar/{id}(id=${x.id})}" method="post" class="d-inline"
+                      onsubmit="return confirm('¿Eliminar este registro?');">
+                  <button type="submit" class="btn btn-outline-danger btn-sm" title="Eliminar"><i class="bi bi-trash"></i></button>
+                </form>
+              </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(lista)}">
+              <td colspan="7" class="text-center text-muted py-4">No hay registros todavía.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

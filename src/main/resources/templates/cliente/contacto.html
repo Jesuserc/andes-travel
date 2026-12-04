@@ -84,10 +84,21 @@
           <form th:action="@{/reservar}" th:object="${reserva}" method="post" class="row g-3">
             
             <div class="col-12 col-md-6">
+              <label class="form-label small text-secondary">DNI *</label>
+              <div class="input-group">
+                <span class="input-group-text input-group-text-dark"><i class="bi bi-person-vcard"></i></span>
+                <input type="text" id="inputDni" th:field="*{dni}" class="form-control form-control-dark"
+                       placeholder="8 dígitos" maxlength="8" inputmode="numeric" pattern="\d{8}" required>
+                <button type="button" id="btnDni" class="btn btn-outline-warning">Validar</button>
+              </div>
+              <div id="dniMsg" class="small mt-1"></div>
+            </div>
+
+            <div class="col-12 col-md-6">
               <label class="form-label small text-secondary">Nombre Completo *</label>
               <div class="input-group">
                 <span class="input-group-text input-group-text-dark"><i class="bi bi-person"></i></span>
-                <input type="text" th:field="*{nombreCliente}" class="form-control form-control-dark" placeholder="Ej: Jesús Pérez" required>
+                <input type="text" id="inputNombre" th:field="*{nombreCliente}" class="form-control form-control-dark" placeholder="Se completa al validar el DNI" required>
               </div>
             </div>
 
@@ -132,7 +143,10 @@
             <div class="col-12">
               <div class="p-3 rounded bg-dark border border-secondary border-opacity-25 d-flex justify-content-between align-items-center">
                 <span class="small text-secondary">Presupuesto estimado aproximado:</span>
-                <span id="presupuestoTexto" class="fw-bold text-cream fs-5">S/ 0.00</span>
+                <div class="text-end">
+                  <span id="presupuestoTexto" class="fw-bold text-cream fs-5">S/ 0.00</span>
+                  <small id="presupuestoUsd" class="text-secondary d-block" th:attr="data-tasa=${tasaUsd}"></small>
+                </div>
               </div>
             </div>
 
@@ -164,6 +178,8 @@
       const selectPaquete = document.getElementById('selectPaquete');
       const inputViajeros = document.getElementById('inputViajeros');
       const presupuestoTexto = document.getElementById('presupuestoTexto');
+      const presupuestoUsd = document.getElementById('presupuestoUsd');
+      const tasaUsd = parseFloat(presupuestoUsd.getAttribute('data-tasa')) || 0;
 
       function calcularPresupuesto() {
         const optionSeleccionada = selectPaquete.options[selectPaquete.selectedIndex];
@@ -172,10 +188,50 @@
         const total = precioUnitario * cantidad;
 
         presupuestoTexto.textContent = 'S/ ' + total.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        // Conversión a dólares con la API de tipo de cambio (la tasa la entrega el servidor)
+        presupuestoUsd.textContent = tasaUsd > 0
+          ? '≈ US$ ' + (total * tasaUsd).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+          : '';
       }
 
       selectPaquete.addEventListener('change', calcularPresupuesto);
       inputViajeros.addEventListener('input', calcularPresupuesto);
+
+      // --- Reconocimiento de DNI (RENIEC) ---
+      const inputDni = document.getElementById('inputDni');
+      const inputNombre = document.getElementById('inputNombre');
+      const btnDni = document.getElementById('btnDni');
+      const dniMsg = document.getElementById('dniMsg');
+
+      function mostrar(msg, ok) {
+        dniMsg.textContent = msg;
+        dniMsg.className = 'small mt-1 ' + (ok ? 'text-success' : 'text-danger');
+      }
+
+      async function validarDni() {
+        const dni = inputDni.value.trim();
+        if (!/^\d{8}$/.test(dni)) { mostrar('Ingresa un DNI de 8 dígitos.', false); return; }
+        btnDni.disabled = true; mostrar('Consultando...', true);
+        try {
+          const res = await fetch('/api/dni/' + dni);
+          const json = await res.json();
+          if (!res.ok) { mostrar(json.error || 'No se pudo validar el DNI.', false); return; }
+          inputNombre.value = json.nombreCompleto;
+          inputNombre.readOnly = true;
+          mostrar('DNI válido: ' + json.nombreCompleto, true);
+        } catch (e) {
+          mostrar('Error de conexión al validar el DNI.', false);
+        } finally {
+          btnDni.disabled = false;
+        }
+      }
+
+      btnDni.addEventListener('click', validarDni);
+      inputDni.addEventListener('input', function () {
+        inputNombre.readOnly = false;          // si cambia el DNI, se vuelve a validar
+        dniMsg.textContent = '';
+        if (/^\d{8}$/.test(inputDni.value.trim())) validarDni();
+      });
     });
   </script>
 </body>

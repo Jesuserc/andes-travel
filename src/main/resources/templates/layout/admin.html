@@ -19,6 +19,19 @@
               <li><a class="dropdown-item" th:href="@{/admin/graficos/reservas}">Gráficos de reservas</a></li>
             </ul>
           </li>
+          <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle" th:classappend="${active == 'destinos' or active == 'regiones' or active == 'categorias' or active == 'itinerarios' or active == 'pagos' or active == 'usuarios'} ? 'active'" href="#" data-bs-toggle="dropdown">Mantenimiento</a>
+            <ul class="dropdown-menu">
+              <li><a class="dropdown-item" th:href="@{/admin/destinos}">Destinos</a></li>
+              <li><a class="dropdown-item" th:href="@{/admin/regiones}">Regiones</a></li>
+              <li><a class="dropdown-item" th:href="@{/admin/categorias}">Categorías</a></li>
+              <li><a class="dropdown-item" th:href="@{/admin/itinerarios}">Itinerarios</a></li>
+              <li><a class="dropdown-item" th:href="@{/admin/pagos}">Pagos</a></li>
+              <li><hr class="dropdown-divider"></li>
+              <li><a class="dropdown-item" th:href="@{/admin/usuarios}">Usuarios y roles</a></li>
+            </ul>
+          </li>
+          <li class="nav-item"><a class="nav-link" th:href="@{/consumidor/index.html}" target="_blank">Portal Externo</a></li>
           <li class="nav-item"><a class="nav-link" th:href="@{/}">Ver sitio</a></li>
           <li class="nav-item"><a class="nav-link text-warning" th:href="@{/logout}">Cerrar sesión</a></li>
         </ul>

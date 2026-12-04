@@ -6,6 +6,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,11 +23,12 @@ import com.example.demo.dto.ReservaDTO;
 import com.example.demo.model.Cliente;
 import com.example.demo.model.Paquete;
 import com.example.demo.model.Reserva;
+import com.example.demo.repository.CategoriaRepository;
+import com.example.demo.repository.DestinoRepository;
 import com.example.demo.service.ClienteService;
+import com.example.demo.service.QrService;
 import com.example.demo.service.PaqueteService;
 import com.example.demo.service.ReservaService;
-
-import jakarta.servlet.http.HttpSession;
 
 @Controller
 public class AdminController {
@@ -31,37 +36,33 @@ public class AdminController {
     private final PaqueteService paqueteService;
     private final ReservaService reservaService;
     private final ClienteService clienteService;
+    private final DestinoRepository destinoRepository;
+    private final CategoriaRepository categoriaRepository;
+    private final QrService qrService;
 
-    public AdminController(PaqueteService paqueteService, 
-                           ReservaService reservaService, 
-                           ClienteService clienteService) {
+    public AdminController(PaqueteService paqueteService,
+                           ReservaService reservaService,
+                           ClienteService clienteService,
+                           DestinoRepository destinoRepository,
+                           CategoriaRepository categoriaRepository,
+                           QrService qrService) {
         this.paqueteService = paqueteService;
         this.reservaService = reservaService;
         this.clienteService = clienteService;
+        this.destinoRepository = destinoRepository;
+        this.categoriaRepository = categoriaRepository;
+        this.qrService = qrService;
     }
 
-    // ---------- Login / Logout ----------
+    /** Los desplegables del formulario de paquetes salen de las tablas Destinos y Categorías (Mantenimiento). */
+    private void cargarListasPaquete(Model model) {
+        model.addAttribute("destinosLista", destinoRepository.findAll());
+        model.addAttribute("categoriasLista", categoriaRepository.findAll());
+    }
+
+    // Login y logout los gestiona Spring Security (SecurityConfig)
     @GetMapping("/login")
-    public String login() { 
-        return "admin/login"; 
-    }
-
-    @PostMapping("/login")
-    public String validarLogin(@RequestParam String usuario, @RequestParam String password,
-                               HttpSession session, Model model) {
-        if ("admin".equals(usuario) && "1234".equals(password)) {
-            session.setAttribute("admin", usuario);
-            return "redirect:/admin/dashboard";
-        }
-        model.addAttribute("error", "Usuario o contraseña incorrectos");
-        return "admin/login";
-    }
-
-    @GetMapping("/logout")
-    public String logout(HttpSession session) {
-        session.invalidate();
-        return "redirect:/";
-    }
+    public String login() { return "admin/login"; }
 
     // ---------- Paquetes: ingreso, listado, consulta, edición, eliminación ----------
     @GetMapping("/admin/dashboard")
@@ -69,6 +70,7 @@ public class AdminController {
         model.addAttribute("paquetes", paqueteService.buscar(q));
         model.addAttribute("paquete", new Paquete());
         model.addAttribute("q", q);
+        cargarListasPaquete(model);
         return "admin/dashboard";
     }
 
@@ -77,6 +79,7 @@ public class AdminController {
         model.addAttribute("paquetes", paqueteService.listarTodos());
         model.addAttribute("paquete", paqueteService.obtenerPorId(id).orElse(new Paquete()));
         model.addAttribute("editando", true);
+        cargarListasPaquete(model);
         return "admin/dashboard";
     }
 
@@ -90,16 +93,20 @@ public class AdminController {
 
     @PostMapping("/admin/paquetes/eliminar/{id}")
     public String eliminarPaquete(@PathVariable Long id, RedirectAttributes ra) {
-        paqueteService.eliminar(id);
-        ra.addFlashAttribute("ok", "Paquete eliminado.");
+        try {
+            paqueteService.eliminar(id);
+            ra.addFlashAttribute("ok", "Paquete eliminado.");
+        } catch (DataIntegrityViolationException e) {
+            ra.addFlashAttribute("error", "No se puede eliminar: el paquete tiene itinerarios u otros datos relacionados.");
+        }
         return "redirect:/admin/dashboard";
     }
 
-    // ---------- Reservas (Utilizando DTOs) ----------
-    // ---------- Reservas (Con DTOs y Filtro Funcional) ----------
+    // ---------- Reservas ----------
     @GetMapping("/admin/reservas")
     public String verReservas(@RequestParam(required = false) String q, 
-                            @RequestParam(required = false) String paquete, 
+                            @RequestParam(required = false) String paquete,
+                            @RequestParam(required = false) Long editar,
                             Model model) {
         
         List<ReservaDTO> dtoList = reservaService.listarReservasDTO();
@@ -124,7 +131,8 @@ public class AdminController {
 
         model.addAttribute("reservasDTO", dtoList);
         model.addAttribute("paquetes", paqueteService.listarTodos());
-        model.addAttribute("reserva", new Reserva());
+        model.addAttribute("reserva", editar != null
+                ? reservaService.obtenerPorId(editar).orElse(new Reserva()) : new Reserva());
         model.addAttribute("q", q);
         model.addAttribute("paqueteSeleccionado", paquete);
         
@@ -133,9 +141,41 @@ public class AdminController {
 
     @PostMapping("/admin/reservas/guardar")
     public String guardarReserva(@ModelAttribute Reserva reserva, RedirectAttributes ra) {
+        if (reserva.getNombreCliente() == null || reserva.getNombreCliente().isBlank()
+                || reserva.getPaqueteSeleccionado() == null || reserva.getPaqueteSeleccionado().isBlank()
+                || reserva.getCantidadPersonas() == null || reserva.getCantidadPersonas() < 1
+                || reserva.getFechaViaje() == null) {
+            ra.addFlashAttribute("error", "Cliente, paquete, personas (mínimo 1) y fecha de viaje son obligatorios.");
+            return "redirect:/admin/reservas";
+        }
+        boolean nueva = reserva.getId() == null;
+        if (!nueva) { // al editar se conserva el usuario dueño de la reserva (el formulario no lo trae)
+            reservaService.obtenerPorId(reserva.getId()).ifPresent(x -> reserva.setUsuario(x.getUsuario()));
+        }
         reservaService.guardar(reserva);
-        ra.addFlashAttribute("ok", "Reserva registrada correctamente.");
+        ra.addFlashAttribute("ok", nueva ? "Reserva registrada correctamente." : "Reserva actualizada correctamente.");
         return "redirect:/admin/reservas";
+    }
+
+    @PostMapping("/admin/reservas/cancelar/{id}")
+    public String cancelarReserva(@PathVariable Long id, RedirectAttributes ra) {
+        reservaService.obtenerPorId(id).ifPresent(r -> {
+            r.setEstado("CANCELADA");
+            reservaService.guardar(r);
+            ra.addFlashAttribute("ok", "Reserva #" + id + " cancelada.");
+        });
+        return "redirect:/admin/reservas";
+    }
+
+    /** QR (PNG) con el voucher de la reserva, para imprimirlo o mostrarlo al cliente. */
+    @GetMapping(value = "/admin/reservas/{id}/qr", produces = MediaType.IMAGE_PNG_VALUE)
+    public ResponseEntity<byte[]> qrReserva(@PathVariable Long id) {
+        return reservaService.obtenerPorId(id)
+                .map(r -> ResponseEntity.ok()
+                        .cacheControl(CacheControl.noStore())
+                        .contentType(MediaType.IMAGE_PNG)
+                        .body(qrService.png(qrService.textoReserva(r), 300)))
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     @PostMapping("/admin/reservas/atender/{id}")
@@ -154,6 +194,7 @@ public class AdminController {
                 if (!existe) {
                     Cliente nuevoCliente = new Cliente();
                     nuevoCliente.setNombre(reserva.getNombreCliente());
+                    nuevoCliente.setDni(reserva.getDni());
                     nuevoCliente.setCorreo(reserva.getCorreoCliente());
                     nuevoCliente.setTelefono(reserva.getTelefonoCliente());
                     clienteService.guardar(nuevoCliente);
@@ -167,8 +208,12 @@ public class AdminController {
 
     @PostMapping("/admin/reservas/eliminar/{id}")
     public String eliminarReserva(@PathVariable Long id, RedirectAttributes ra) {
-        reservaService.eliminar(id);
-        ra.addFlashAttribute("ok", "Reserva eliminada.");
+        try {
+            reservaService.eliminar(id);
+            ra.addFlashAttribute("ok", "Reserva eliminada.");
+        } catch (DataIntegrityViolationException e) {
+            ra.addFlashAttribute("error", "No se puede eliminar: la reserva tiene pagos registrados. Elimina primero el pago.");
+        }
         return "redirect:/admin/reservas";
     }
 

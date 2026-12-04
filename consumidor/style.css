@@ -1,0 +1,7 @@
+body { background: #f4f1ea; }
+.topbar { background: linear-gradient(90deg, #3b2f2f, #7a4b1e); }
+.api-url { max-width: 380px; }
+.card-paquete img { height: 190px; object-fit: cover; }
+.card-paquete .precio { font-size: 1.25rem; font-weight: 700; color: #7a4b1e; }
+.nav-pills .nav-link { color: #3b2f2f; }
+.nav-pills .nav-link.active { background: #7a4b1e; }

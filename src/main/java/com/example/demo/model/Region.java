@@ -1,4 +1,4 @@
-package com.example.demo.model; // Ajusta a tu package exacto
+package com.example.demo.model; 
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

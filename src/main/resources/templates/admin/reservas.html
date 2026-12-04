@@ -15,52 +15,111 @@
     <div class="d-flex justify-content-between align-items-center mb-4">
       <h2>Gestión y Control de Reservas</h2>
     </div>
-    
+
     <div th:if="${ok}" class="alert alert-success alert-dismissible fade show" role="alert">
       <i class="bi bi-check-circle-fill me-2"></i><span th:text="${ok}"></span>
       <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     </div>
+    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
+      <i class="bi bi-exclamation-triangle-fill me-2"></i><span th:text="${error}"></span>
+      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
 
-    <!-- BARRA DE BÚSQUEDA Y FILTRO DESPLEGABLE (CUMPLE RÚBRICA) -->
+    <!-- FORMULARIO: REGISTRAR / EDITAR RESERVA -->
+    <div class="card shadow-sm border-0 mb-4">
+      <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h5 class="mb-0 fw-bold" th:text="${reserva.id != null} ? 'Editar reserva #' + ${reserva.id} : 'Nueva reserva'">Nueva reserva</h5>
+        <a th:if="${reserva.id != null}" th:href="@{/admin/reservas}" class="btn btn-outline-secondary btn-sm">Cancelar edición</a>
+      </div>
+      <div class="card-body">
+        <form th:action="@{/admin/reservas/guardar}" method="post" class="row g-3">
+          <input type="hidden" name="id" th:value="${reserva.id}">
+
+          <div class="col-md-3">
+            <label class="form-label">DNI</label>
+            <input type="text" name="dni" th:value="${reserva.dni}" class="form-control" maxlength="8" inputmode="numeric" pattern="[0-9]{8}" title="8 dígitos">
+          </div>
+          <div class="col-md-5">
+            <label class="form-label">Cliente *</label>
+            <input type="text" name="nombreCliente" th:value="${reserva.nombreCliente}" class="form-control" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Correo</label>
+            <input type="email" name="correoCliente" th:value="${reserva.correoCliente}" class="form-control">
+          </div>
+
+          <div class="col-md-4">
+            <label class="form-label">Teléfono</label>
+            <input type="text" name="telefonoCliente" th:value="${reserva.telefonoCliente}" class="form-control">
+          </div>
+          <div class="col-md-8">
+            <label class="form-label">Paquete *</label>
+            <select name="paqueteSeleccionado" class="form-select" required>
+              <option value="">Seleccione un paquete...</option>
+              <option th:each="p : ${paquetes}" th:value="${p.nombre}"
+                      th:text="${p.nombre + ' (S/ ' + p.precio + ')'}"
+                      th:selected="${reserva.paqueteSeleccionado != null and reserva.paqueteSeleccionado == p.nombre}"></option>
+            </select>
+          </div>
+
+          <div class="col-6 col-md-2">
+            <label class="form-label">Personas *</label>
+            <input type="number" min="1" name="cantidadPersonas" th:value="${reserva.cantidadPersonas != null ? reserva.cantidadPersonas : 1}" class="form-control" required>
+          </div>
+          <div class="col-6 col-md-3">
+            <label class="form-label">Fecha de viaje *</label>
+            <input type="date" name="fechaViaje" th:value="${reserva.fechaViaje}" class="form-control" required>
+          </div>
+          <div class="col-6 col-md-3">
+            <label class="form-label">Estado</label>
+            <select name="estado" class="form-select">
+              <option value="PENDIENTE" th:selected="${reserva.estado == null or reserva.estado == 'PENDIENTE'}">PENDIENTE</option>
+              <option value="ATENDIDA" th:selected="${reserva.estado == 'ATENDIDA'}">ATENDIDA</option>
+              <option value="CANCELADA" th:selected="${reserva.estado == 'CANCELADA'}">CANCELADA</option>
+            </select>
+          </div>
+          <div class="col-6 col-md-4">
+            <label class="form-label">Total S/ <small class="text-muted">(vacío = automático)</small></label>
+            <input type="number" step="0.01" min="0" name="total" th:value="${reserva.total}" class="form-control">
+          </div>
+
+          <div class="col-12 d-flex gap-2">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-save me-1"></i> Guardar reserva</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- BARRA DE BÚSQUEDA Y FILTRO DESPLEGABLE -->
     <div class="card shadow-sm border-0 mb-4">
       <div class="card-body">
         <form th:action="@{/admin/reservas}" method="get" id="filterReservasForm" class="row g-2 align-items-center">
-          
-          <!-- Búsqueda por texto libre -->
           <div class="col-12 col-md-5">
             <label class="form-label fw-bold small text-muted mb-1">Buscar por palabras clave:</label>
             <input type="text" name="q" th:value="${q}" class="form-control" placeholder="Consultar por cliente, correo o paquete...">
           </div>
-
-          <!-- Filtro Desplegable por Paquete Turístico -->
           <div class="col-12 col-md-5">
             <label class="form-label fw-bold small text-muted mb-1">
               <i class="bi bi-funnel-fill text-primary me-1"></i> Filtrar por Paquete:
             </label>
             <select name="paquete" class="form-select" onchange="document.getElementById('filterReservasForm').submit()">
               <option value="" th:selected="${paqueteSeleccionado == null || paqueteSeleccionado == ''}">-- Mostrar Todos los Paquetes --</option>
-              <option th:each="p : ${paquetes}" 
-                      th:value="${p.nombre}" 
-                      th:text="${p.nombre}" 
+              <option th:each="p : ${paquetes}" th:value="${p.nombre}" th:text="${p.nombre}"
                       th:selected="${paqueteSeleccionado == p.nombre}">Paquete</option>
             </select>
           </div>
-
-          <!-- Botones -->
           <div class="col-12 col-md-2 d-flex gap-2 pt-md-4">
             <button class="btn btn-primary w-100" type="submit"><i class="bi bi-search"></i> Buscar</button>
             <a th:href="@{/admin/reservas}" class="btn btn-outline-secondary" title="Limpiar Filtros"><i class="bi bi-arrow-counterclockwise"></i></a>
           </div>
-
         </form>
       </div>
     </div>
 
-    <!-- 1. SOLICITUDES PENDIENTES DE ATENCIÓN (USANDO DTO) -->
     <div class="card shadow-sm border-0 mb-5">
       <div class="card-header bg-warning bg-opacity-25 py-3">
-        <h5 class="card-title mb-0 fw-bold text-dark">
-          <i class="bi bi-clock-history me-2 text-warning"></i> Solicitudes Pendientes de Atención (DTO)
+        <h5 class="card-title mb-0 fw-bold">
+          <i class="bi bi-clock-history text-warning me-2"></i> Solicitudes Pendientes de Atención
         </h5>
       </div>
       <div class="card-body p-0">
@@ -68,13 +127,8 @@
           <table class="table table-hover align-middle mb-0">
             <thead class="table-light">
               <tr>
-                <th>ID</th>
-                <th>Fecha Viaje</th>
-                <th>Cliente</th>
-                <th>Contacto</th>
-                <th>Paquete</th>
-                <th class="text-center">Personas</th>
-                <th class="text-end">Monto Estimado</th>
+                <th>ID</th><th>Fecha Viaje</th><th>Cliente</th><th>Contacto</th><th>Paquete</th>
+                <th class="text-center">Personas</th><th class="text-end">Monto</th>
                 <th class="text-end me-2">Acciones</th>
               </tr>
             </thead>
@@ -86,19 +140,21 @@
                 <td th:text="${r.emailCliente}">correo@mail.com</td>
                 <td><span class="badge bg-info text-dark" th:text="${r.nombrePaquete}">Paquete</span></td>
                 <td th:text="${r.cantidadPersonas}" class="text-center">2</td>
-                <td class="text-end fw-bold text-success" 
-                    th:text="'S/ ' + ${#numbers.formatDecimal(r.precioTotal, 1, 'COMMA', 2, 'POINT')}">S/ 0.00</td>
+                <td class="text-end fw-bold text-success"
+                    th:text="${r.precioTotal != null} ? 'S/ ' + ${#numbers.formatDecimal(r.precioTotal, 1, 'COMMA', 2, 'POINT')} : '-'">S/ 0.00</td>
+                
                 <td class="text-end">
                   <div class="d-flex justify-content-end gap-1">
+                    <a th:href="@{/admin/reservas(editar=${r.idReserva})}" class="btn btn-sm btn-warning" title="Editar"><i class="bi bi-pencil"></i></a>
+                    <a th:href="@{/admin/reservas/{id}/qr(id=${r.idReserva})}" target="_blank" class="btn btn-sm btn-outline-dark" title="Ver QR del voucher"><i class="bi bi-qr-code"></i></a>
                     <form th:action="@{'/admin/reservas/atender/' + ${r.idReserva}}" method="post">
-                      <button type="submit" class="btn btn-sm btn-success" title="Marcar como Atendida">
-                        <i class="bi bi-check-lg"></i> Atender
-                      </button>
+                      <button type="submit" class="btn btn-sm btn-success" title="Marcar como Atendida"><i class="bi bi-check-lg"></i> Atender</button>
+                    </form>
+                    <form th:action="@{'/admin/reservas/cancelar/' + ${r.idReserva}}" method="post" onsubmit="return confirm('¿Cancelar esta reserva?');">
+                      <button type="submit" class="btn btn-sm btn-outline-secondary" title="Cancelar reserva"><i class="bi bi-x-circle"></i></button>
                     </form>
                     <form th:action="@{'/admin/reservas/eliminar/' + ${r.idReserva}}" method="post" onsubmit="return confirm('¿Eliminar esta reserva?');">
-                      <button type="submit" class="btn btn-sm btn-outline-danger" title="Eliminar Reserva">
-                        <i class="bi bi-trash"></i>
-                      </button>
+                      <button type="submit" class="btn btn-sm btn-outline-danger" title="Eliminar Reserva"><i class="bi bi-trash"></i></button>
                     </form>
                   </div>
                 </td>
@@ -109,11 +165,10 @@
       </div>
     </div>
 
-    <!-- 2. HISTORIAL DE RESERVAS ATENDIDAS (USANDO DTO) -->
     <div class="card shadow-sm border-0 mb-5">
-      <div class="card-header bg-success bg-opacity-25 py-3">
-        <h5 class="card-title mb-0 fw-bold text-success">
-          <i class="bi bi-check-circle-fill me-2"></i> Historial de Reservas Atendidas (DTO)
+      <div class="card-header bg-success bg-opacity-25 text-success py-3">
+        <h5 class="card-title mb-0 fw-bold">
+          <i class="bi bi-check-circle-fill me-2"></i> Historial de Reservas Atendidas
         </h5>
       </div>
       <div class="card-body p-0">
@@ -121,14 +176,8 @@
           <table class="table table-hover align-middle mb-0">
             <thead class="table-light">
               <tr>
-                <th>ID</th>
-                <th>Fecha Viaje</th>
-                <th>Cliente</th>
-                <th>Contacto</th>
-                <th>Paquete</th>
-                <th class="text-center">Personas</th>
-                <th class="text-end">Monto Total</th>
-                <th>Estado</th>
+                <th>ID</th><th>Fecha Viaje</th><th>Cliente</th><th>Contacto</th><th>Paquete</th>
+                <th class="text-center">Personas</th><th class="text-end">Monto</th><th>Estado</th>
                 <th class="text-end me-2">Acciones</th>
               </tr>
             </thead>
@@ -140,15 +189,60 @@
                 <td th:text="${r.emailCliente}">correo@mail.com</td>
                 <td><span class="badge bg-secondary" th:text="${r.nombrePaquete}">Paquete</span></td>
                 <td th:text="${r.cantidadPersonas}" class="text-center">2</td>
-                <td class="text-end fw-bold text-success" 
-                    th:text="'S/ ' + ${#numbers.formatDecimal(r.precioTotal, 1, 'COMMA', 2, 'POINT')}">S/ 0.00</td>
+                <td class="text-end fw-bold text-success"
+                    th:text="${r.precioTotal != null} ? 'S/ ' + ${#numbers.formatDecimal(r.precioTotal, 1, 'COMMA', 2, 'POINT')} : '-'">S/ 0.00</td>
                 <td><span class="badge bg-success">ATENDIDA</span></td>
                 <td class="text-end">
-                  <form th:action="@{'/admin/reservas/eliminar/' + ${r.idReserva}}" method="post" onsubmit="return confirm('¿Eliminar esta reserva?');">
-                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Eliminar Reserva">
-                      <i class="bi bi-trash"></i>
-                    </button>
-                  </form>
+                  <div class="d-flex justify-content-end gap-1">
+                    <a th:href="@{/admin/reservas(editar=${r.idReserva})}" class="btn btn-sm btn-warning" title="Editar"><i class="bi bi-pencil"></i></a>
+                    <a th:href="@{/admin/reservas/{id}/qr(id=${r.idReserva})}" target="_blank" class="btn btn-sm btn-outline-dark" title="Ver QR del voucher"><i class="bi bi-qr-code"></i></a>
+                    <form th:action="@{'/admin/reservas/eliminar/' + ${r.idReserva}}" method="post" onsubmit="return confirm('¿Eliminar esta reserva?');">
+                      <button type="submit" class="btn btn-sm btn-outline-danger" title="Eliminar Reserva"><i class="bi bi-trash"></i></button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="card shadow-sm border-0 mb-5">
+      <div class="card-header bg-secondary bg-opacity-25 text-secondary py-3">
+        <h5 class="card-title mb-0 fw-bold">
+          <i class="bi bi-x-circle-fill me-2"></i> Reservas Canceladas
+        </h5>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>ID</th><th>Fecha Viaje</th><th>Cliente</th><th>Contacto</th><th>Paquete</th>
+                <th class="text-center">Personas</th><th class="text-end">Monto</th><th>Estado</th>
+                <th class="text-end me-2">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr th:each="r : ${reservasDTO}" th:if="${r.estado == 'CANCELADA'}">
+                <td th:text="${r.idReserva}" class="fw-bold">1</td>
+                <td th:text="${r.fechaViaje != null ? r.fechaViaje : 'Sin Fecha'}">2026-10-30</td>
+                <td th:text="${r.nombreCliente}">Cliente</td>
+                <td th:text="${r.emailCliente}">correo@mail.com</td>
+                <td><span class="badge bg-secondary" th:text="${r.nombrePaquete}">Paquete</span></td>
+                <td th:text="${r.cantidadPersonas}" class="text-center">2</td>
+                <td class="text-end fw-bold text-success"
+                    th:text="${r.precioTotal != null} ? 'S/ ' + ${#numbers.formatDecimal(r.precioTotal, 1, 'COMMA', 2, 'POINT')} : '-'">S/ 0.00</td>
+                <td><span class="badge bg-secondary">CANCELADA</span></td>
+                <td class="text-end">
+                  <div class="d-flex justify-content-end gap-1">
+                    <a th:href="@{/admin/reservas(editar=${r.idReserva})}" class="btn btn-sm btn-warning" title="Editar"><i class="bi bi-pencil"></i></a>
+                    <a th:href="@{/admin/reservas/{id}/qr(id=${r.idReserva})}" target="_blank" class="btn btn-sm btn-outline-dark" title="Ver QR del voucher"><i class="bi bi-qr-code"></i></a>
+                    <form th:action="@{'/admin/reservas/eliminar/' + ${r.idReserva}}" method="post" onsubmit="return confirm('¿Eliminar esta reserva?');">
+                      <button type="submit" class="btn btn-sm btn-outline-danger" title="Eliminar Reserva"><i class="bi bi-trash"></i></button>
+                    </form>
+                  </div>
                 </td>
               </tr>
             </tbody>

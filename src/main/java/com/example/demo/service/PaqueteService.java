@@ -63,9 +63,10 @@ public class PaqueteService {
 
     public List<Paquete> buscar(String q) {
         if (q != null && !q.trim().isEmpty()) {
+            String t = q.toLowerCase().trim();
             return paqueteRepository.findAll().stream()
-                    .filter(p -> p.getNombre().toLowerCase().contains(q.toLowerCase()) ||
-                                 p.getDescripcion().toLowerCase().contains(q.toLowerCase()))
+                    .filter(p -> (p.getNombre() != null && p.getNombre().toLowerCase().contains(t))
+                              || (p.getDescripcion() != null && p.getDescripcion().toLowerCase().contains(t)))
                     .toList();
         }
         return paqueteRepository.findAll();

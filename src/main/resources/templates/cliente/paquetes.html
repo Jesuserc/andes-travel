@@ -93,7 +93,7 @@
                 </div>
                 <div class="text-start text-sm-end">
                   <span class="small text-secondary d-block">Precio por persona</span>
-                  <span class="fw-bold text-cream fs-3" th:text="'S/ ' + ${#numbers.formatDecimal(p.precio, 1, 'COMMA', 2, 'POINT')}">S/ 0.00</span>
+                  <span class="fw-bold text-cream fs-3" th:text="'S/ ' + ${#numbers.formatDecimal(p.precio, 1, 'COMMA', 2, 'POINT')}">S/ 0.00</span><small class="text-secondary d-block" th:if="${tasaUsd != null}" th:text="'≈ US$ ' + ${#numbers.formatDecimal(p.precio * tasaUsd, 1, 'COMMA', 2, 'POINT')}"></small>
                 </div>
               </div>
 

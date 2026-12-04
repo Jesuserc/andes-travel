@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Andes Travel · Aplicación consumidora de la API</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Barra superior: a qué servidor se conecta esta aplicación -->
+  <header class="topbar py-3">
+    <div class="container d-flex flex-wrap align-items-center gap-3">
+      <div class="me-auto">
+        <h1 class="h5 mb-0 text-white"><i class="bi bi-compass me-2"></i>Andes Travel · Cliente externo</h1>
+        <small class="text-white-50">Esta página NO es Spring Boot: es HTML + JavaScript que consume la API REST por HTTP.</small>
+      </div>
+      <div class="input-group input-group-sm api-url">
+        <span class="input-group-text">API</span>
+        <input id="apiUrl" type="text" class="form-control" value="http://localhost:8080">
+        <button id="btnProbar" class="btn btn-warning" type="button">Probar</button>
+      </div>
+      <span id="estadoApi" class="badge text-bg-secondary">sin probar</span>
+    </div>
+  </header>
+
+  <main class="container my-4">
+    <ul class="nav nav-pills mb-4 flex-wrap gap-1" id="tabs" role="tablist">
+      <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tabPaquetes" type="button"><i class="bi bi-map me-1"></i>Paquetes</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabReservar" type="button"><i class="bi bi-calendar-check me-1"></i>Reservar</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabHerramientas" type="button"><i class="bi bi-currency-exchange me-1"></i>Moneda y DNI</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabAdmin" type="button"><i class="bi bi-shield-lock me-1"></i>Administrar</button></li>
+    </ul>
+
+    <div class="tab-content">
+
+      <!-- ===== PAQUETES (GET /api/paquetes, /api/destinos) ===== -->
+      <section class="tab-pane fade show active" id="tabPaquetes">
+        <div class="row g-2 mb-3 align-items-end">
+          <div class="col-12 col-md-4">
+            <label class="form-label small mb-1">Buscar</label>
+            <input id="fBuscar" type="search" class="form-control" placeholder="Nombre o descripción...">
+          </div>
+          <div class="col-6 col-md-3">
+            <label class="form-label small mb-1">Destino</label>
+            <select id="fDestino" class="form-select"><option value="">Todos</option></select>
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label small mb-1">Moneda</label>
+            <select id="fMoneda" class="form-select">
+              <option value="PEN">Soles (S/)</option>
+              <option value="USD">Dólares (US$)</option>
+            </select>
+          </div>
+          <div class="col-12 col-md-3 d-flex gap-2">
+            <button id="btnBuscar" class="btn btn-primary flex-fill"><i class="bi bi-search"></i> Buscar</button>
+            <button id="btnLimpiar" class="btn btn-outline-secondary" title="Limpiar"><i class="bi bi-arrow-counterclockwise"></i></button>
+          </div>
+        </div>
+        <div id="avisoPaquetes"></div>
+        <div id="listaPaquetes" class="row g-3"></div>
+      </section>
+
+      <!-- ===== RESERVAR (POST /api/reservas) ===== -->
+      <section class="tab-pane fade" id="tabReservar">
+        <div class="row justify-content-center">
+          <div class="col-12 col-lg-7">
+            <div class="card shadow-sm">
+              <div class="card-body">
+                <h2 class="h5 mb-3">Solicitar una reserva</h2>
+                <form id="formReserva" class="row g-3">
+                  <div class="col-12 col-md-6"><label class="form-label">Nombre completo *</label><input id="rNombre" class="form-control" required></div>
+                  <div class="col-12 col-md-6"><label class="form-label">Correo *</label><input id="rCorreo" type="email" class="form-control" required></div>
+                  <div class="col-12 col-md-6"><label class="form-label">Teléfono</label><input id="rTelefono" class="form-control"></div>
+                  <div class="col-12 col-md-6"><label class="form-label">DNI</label><input id="rDni" class="form-control" maxlength="8" inputmode="numeric"></div>
+                  <div class="col-12"><label class="form-label">Paquete *</label><select id="rPaquete" class="form-select" required><option value="">Cargando...</option></select></div>
+                  <div class="col-6"><label class="form-label">Personas *</label><input id="rPersonas" type="number" min="1" max="50" value="1" class="form-control" required></div>
+                  <div class="col-6"><label class="form-label">Fecha de viaje *</label><input id="rFecha" type="date" class="form-control" required></div>
+                  <div class="col-12"><button class="btn btn-warning w-100" type="submit"><i class="bi bi-send me-1"></i>Enviar solicitud</button></div>
+                </form>
+                <div id="resReserva" class="mt-3"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== MONEDA Y DNI (GET /api/convertir, /api/dni/{dni}) ===== -->
+      <section class="tab-pane fade" id="tabHerramientas">
+        <div class="row g-4">
+          <div class="col-12 col-md-6">
+            <div class="card shadow-sm h-100"><div class="card-body">
+              <h2 class="h5">Convertidor de moneda</h2>
+              <p class="small text-muted">Usa la API externa de tipo de cambio a través de nuestra API.</p>
+              <div class="row g-2">
+                <div class="col-12"><input id="cMonto" type="number" min="0" step="0.01" class="form-control" placeholder="Monto" value="1000"></div>
+                <div class="col-5"><input id="cDe" class="form-control text-uppercase" maxlength="3" value="PEN"></div>
+                <div class="col-2 text-center pt-2"><i class="bi bi-arrow-right"></i></div>
+                <div class="col-5"><input id="cA" class="form-control text-uppercase" maxlength="3" value="USD"></div>
+                <div class="col-12"><button id="btnConvertir" class="btn btn-primary w-100">Convertir</button></div>
+              </div>
+              <div id="resConvertir" class="mt-3"></div>
+            </div></div>
+          </div>
+          <div class="col-12 col-md-6">
+            <div class="card shadow-sm h-100"><div class="card-body">
+              <h2 class="h5">Consulta de DNI (RENIEC)</h2>
+              <p class="small text-muted">Máximo 10 consultas por minuto.</p>
+              <div class="input-group">
+                <input id="dDni" class="form-control" maxlength="8" inputmode="numeric" placeholder="8 dígitos">
+                <button id="btnDni" class="btn btn-primary">Consultar</button>
+              </div>
+              <div id="resDni" class="mt-3"></div>
+            </div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== ADMINISTRAR (POST/PUT/DELETE /api/paquetes con HTTP Basic) ===== -->
+      <section class="tab-pane fade" id="tabAdmin">
+        <div class="card shadow-sm mb-4"><div class="card-body">
+          <h2 class="h5">Acceso de administrador</h2>
+          <p class="small text-muted mb-2">Crear, editar y eliminar paquetes exige un usuario ADMIN (HTTP Basic). Las credenciales solo se guardan mientras la pestaña esté abierta.</p>
+          <div class="row g-2">
+            <div class="col-6 col-md-4"><input id="aUser" class="form-control" placeholder="Usuario" autocomplete="username"></div>
+            <div class="col-6 col-md-4"><input id="aPass" type="password" class="form-control" placeholder="Contraseña" autocomplete="current-password"></div>
+            <div class="col-12 col-md-4"><button id="btnAdminLogin" class="btn btn-dark w-100">Guardar acceso</button></div>
+          </div>
+          <div id="resAdmin" class="mt-2"></div>
+        </div></div>
+
+        <div class="card shadow-sm mb-4"><div class="card-body">
+          <h2 class="h5" id="tituloFormPaquete">Nuevo paquete</h2>
+          <form id="formPaquete" class="row g-3">
+            <input type="hidden" id="pId">
+            <div class="col-12 col-md-6"><label class="form-label">Nombre *</label><input id="pNombre" class="form-control" required></div>
+            <div class="col-6 col-md-3"><label class="form-label">Duración</label><input id="pDuracion" class="form-control" placeholder="3 Días / 2 Noches"></div>
+            <div class="col-6 col-md-3"><label class="form-label">Precio (S/) *</label><input id="pPrecio" type="number" min="1" step="0.01" class="form-control" required></div>
+            <div class="col-12 col-md-6"><label class="form-label">Incluye</label><input id="pIncluye" class="form-control"></div>
+            <div class="col-12 col-md-6"><label class="form-label">URL de imagen</label><input id="pImagen" class="form-control" placeholder="https://..."></div>
+            <div class="col-12 col-md-6"><label class="form-label">Destino</label><select id="pDestino" class="form-select"><option value="">(sin destino)</option></select></div>
+            <div class="col-12 col-md-6"><label class="form-label">Categoría</label><input id="pCategoria" class="form-control"></div>
+            <div class="col-12"><label class="form-label">Descripción</label><textarea id="pDescripcion" class="form-control" rows="2"></textarea></div>
+            <div class="col-12 d-flex gap-2">
+              <button class="btn btn-success" type="submit"><i class="bi bi-save me-1"></i>Guardar</button>
+              <button class="btn btn-outline-secondary" type="button" id="btnCancelarEdicion">Cancelar edición</button>
+            </div>
+          </form>
+          <div id="resPaquete" class="mt-3"></div>
+        </div></div>
+
+        <div class="card shadow-sm"><div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light"><tr><th>ID</th><th>Paquete</th><th>Destino</th><th class="text-end">Precio</th><th class="text-end">Acciones</th></tr></thead>
+            <tbody id="tablaAdmin"></tbody>
+          </table>
+        </div></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Modal del QR de un paquete (GET /api/paquetes/{id}/qr) -->
+  <div class="modal fade" id="modalQr" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+      <div class="modal-content text-center">
+        <div class="modal-header"><h6 class="modal-title" id="qrTitulo">QR</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body"><img id="qrImg" alt="Código QR del paquete" class="img-fluid"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

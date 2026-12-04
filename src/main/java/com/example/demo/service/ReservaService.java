@@ -37,9 +37,9 @@ public class ReservaService {
             reserva.setEstado("PENDIENTE");
         }
         
-        if (reserva.getTotal() == null || reserva.getTotal() == 0) {
+        if ((reserva.getTotal() == null || reserva.getTotal() == 0) && reserva.getCantidadPersonas() != null) {
             paqueteRepository.findAll().stream()
-                .filter(p -> p.getNombre().equalsIgnoreCase(reserva.getPaqueteSeleccionado()))
+                .filter(p -> p.getNombre() != null && p.getNombre().equalsIgnoreCase(reserva.getPaqueteSeleccionado()))
                 .findFirst()
                 .ifPresent(p -> reserva.setTotal(p.getPrecio() * reserva.getCantidadPersonas()));
         }
